@@ -1,4 +1,4 @@
-/* Generated enum-output adapters. */
+/* Generated enum-output and callback adapters. */
 #include <X11/Xft/Xft.h>
 static inline FcPattern * vx11_XftFontMatch(Display * arg0, int arg1, const FcPattern * arg2, int *arg3) {
  FcResult value3=FcResultNoMatch;

@@ -231,3 +231,235 @@ pub fn (mut p Pattern) release() !&FcPattern {
 	p.handle = unsafe { nil }
 	return raw
 }
+
+// Strings, lists and languages
+
+// str_list copies and releases an owned FcStrList; NULL is an empty list.
+fn str_list(list &FcStrList) []string {
+	if list == unsafe { nil } { return [] }
+	defer { str_list_done(list) }
+	mut result := []string{}
+	for {
+		s := str_list_next(list)
+		if s == unsafe { nil } { break }
+		result << unsafe { s.vstring().clone() }
+	}
+	return result
+}
+
+// str_set copies and destroys an owned FcStrSet.
+fn str_set(set &FcStrSet) ![]string {
+	if set == unsafe { nil } { return error('cannot allocate Fontconfig string set') }
+	defer { str_set_destroy(set) }
+	list := str_list_create(set)
+	if list == unsafe { nil } { return error('cannot iterate Fontconfig string set') }
+	return str_list(list)
+}
+
+fn owned_string(text &u8, what string) !string {
+	if text == unsafe { nil } { return error(what) }
+	defer { str_free(text) }
+	return unsafe { text.vstring().clone() }
+}
+
+// list_fonts returns the installed fonts matching pattern. Each result holds
+// only the named objects; an empty pattern matches every font.
+pub fn list_fonts(pattern &Pattern, objects []string) !&FontSet {
+	raw := pattern.raw()!
+	for o in objects { valid_text(o)! }
+	set := object_set_create()
+	if set == unsafe { nil } { return error('cannot allocate object set') }
+	defer { object_set_destroy(set) }
+	for o in objects {
+		if object_set_add(set, &char(o.str)) == 0 { return error('cannot add object: ${o}') }
+	}
+	fonts := font_list(unsafe { nil }, raw, set)
+	if fonts == unsafe { nil } { return error('font listing failed') }
+	return &FontSet{ handle: fonts }
+}
+
+// strings returns every string value of object in order; [] when unset.
+pub fn (p &Pattern) strings(object string) ![]string {
+	valid_text(object)!
+	raw := p.raw()!
+	mut result := []string{}
+	for i := 0; i < 0x7fffffff; i++ {
+		mut value := unsafe { &u8(nil) }
+		status := pattern_get_string(raw, &char(object.str), i32(i), &value)
+		if status == result_no_id || status == result_no_match { break }
+		if status != result_match { return error('${object} value ${i} is not a string') }
+		result << unsafe { value.vstring().clone() }
+	}
+	return result
+}
+
+// objects lists the property names set in the pattern.
+pub fn (p &Pattern) objects() ![]string {
+	raw := p.raw()!
+	mut iter := FcPatternIter{}
+	pattern_iter_start(raw, &iter)
+	mut result := []string{}
+	for pattern_iter_is_valid(raw, &iter) != 0 {
+		name := pattern_iter_get_object(raw, &iter)
+		if name != unsafe { nil } { result << unsafe { cstring_to_vstring(name) } }
+		if pattern_iter_next(raw, &iter) == 0 { break }
+	}
+	return result
+}
+
+// format expands a Fontconfig format template such as '%{family}: %{style}'.
+pub fn (p &Pattern) format(template string) !string {
+	valid_text(template)!
+	return owned_string(pattern_format(p.raw()!, template.str), 'invalid pattern format')
+}
+
+pub fn (p &Pattern) equal(other &Pattern) !bool {
+	return pattern_equal(p.raw()!, other.raw()!) != 0
+}
+
+pub fn (p &Pattern) hash() !u32 { return pattern_hash(p.raw()!) }
+
+// delete removes every value of object and reports whether any existed.
+pub fn (p &Pattern) delete(object string) !bool {
+	valid_text(object)!
+	return pattern_del(p.raw()!, &char(object.str)) != 0
+}
+
+// identity_matrix is FcMatrixInit's identity transform.
+pub fn identity_matrix() FcMatrix { return FcMatrix{ xx: 1, yy: 1 } }
+
+// matrix copies the pattern's font transform.
+pub fn (p &Pattern) matrix() !FcMatrix {
+	mut m := &FcMatrix(unsafe { nil })
+	if pattern_get_matrix(p.raw()!, c'matrix', 0, &m) != result_match || m == unsafe { nil } {
+		return error('missing matrix property')
+	}
+	return *m
+}
+
+pub fn (p &Pattern) set_matrix(m FcMatrix) ! {
+	for v in [m.xx, m.xy, m.yx, m.yy] {
+		if math.is_nan(v) || math.is_inf(v, 0) { return error('font matrix must be finite') }
+	}
+	raw := p.raw()!
+	pattern_del(raw, c'matrix')
+	if pattern_add_matrix(raw, c'matrix', &m) == 0 { return error('cannot set font matrix') }
+}
+
+// charset returns an owned reference to the pattern's charset.
+pub fn (p &Pattern) charset() !&Charset {
+	mut chars := &FcCharSet(unsafe { nil })
+	if pattern_get_char_set(p.raw()!, c'charset', 0, &chars) != result_match || chars == unsafe { nil } {
+		return error('missing charset property')
+	}
+	owned := char_set_copy(chars)
+	if owned == unsafe { nil } { return error('cannot copy charset') }
+	return &Charset{ handle: owned }
+}
+
+fn (p &Pattern) lang_set() !&FcLangSet {
+	mut langs := &FcLangSet(unsafe { nil })
+	if pattern_get_lang_set(p.raw()!, c'lang', 0, &langs) != result_match || langs == unsafe { nil } {
+		return error('missing lang property')
+	}
+	return langs
+}
+
+// languages lists the RFC 3066 languages a font pattern supports.
+pub fn (p &Pattern) languages() ![]string { return str_set(lang_set_get_langs(p.lang_set()!)) }
+
+// supports_language accepts a language with any territory: 'en' matches 'en-us'.
+pub fn (p &Pattern) supports_language(lang string) !bool {
+	valid_text(lang)!
+	langs := p.lang_set() or { return false }
+	return lang_set_has_lang(langs, lang.str) != lang_different_lang
+}
+
+// Charset arithmetic returns new owned sets.
+
+fn wrap_charset(p &FcCharSet) !&Charset {
+	if p == unsafe { nil } { return error('cannot allocate charset') }
+	return &Charset{ handle: p }
+}
+
+pub fn (set &Charset) count() !int { return int(char_set_count(set.raw()!)) }
+
+pub fn (set &Charset) equal(other &Charset) !bool {
+	return char_set_equal(set.raw()!, other.raw()!) != 0
+}
+
+pub fn (set &Charset) is_subset_of(other &Charset) !bool {
+	return char_set_is_subset(set.raw()!, other.raw()!) != 0
+}
+
+pub fn (set &Charset) union_with(other &Charset) !&Charset {
+	return wrap_charset(char_set_union(set.raw()!, other.raw()!))
+}
+
+pub fn (set &Charset) intersection(other &Charset) !&Charset {
+	return wrap_charset(char_set_intersect(set.raw()!, other.raw()!))
+}
+
+pub fn (set &Charset) difference(other &Charset) !&Charset {
+	return wrap_charset(char_set_subtract(set.raw()!, other.raw()!))
+}
+
+// Process configuration. These act on the current Fontconfig configuration.
+
+// add_font_file makes one font file available to this process only.
+pub fn add_font_file(path string) ! {
+	valid_text(path)!
+	initialize()!
+	if config_app_font_add_file(unsafe { nil }, path.str) == 0 {
+		return error('cannot add font file: ${path}')
+	}
+}
+
+// add_font_dir makes the fonts below a directory available to this process.
+pub fn add_font_dir(path string) ! {
+	valid_text(path)!
+	initialize()!
+	if config_app_font_add_dir(unsafe { nil }, path.str) == 0 {
+		return error('cannot add font directory: ${path}')
+	}
+}
+
+// clear_app_fonts forgets fonts added by add_font_file and add_font_dir.
+// Patterns already returned stay valid.
+pub fn clear_app_fonts() ! {
+	initialize()!
+	config_app_font_clear(unsafe { nil })
+}
+
+// font_dirs lists configured font directories and their subdirectories.
+pub fn font_dirs() ![]string {
+	initialize()!
+	return str_list(config_get_font_dirs(unsafe { nil }))
+}
+
+pub fn config_files() ![]string {
+	initialize()!
+	return str_list(config_get_config_files(unsafe { nil }))
+}
+
+pub fn cache_dirs() ![]string {
+	initialize()!
+	return str_list(config_get_cache_dirs(unsafe { nil }))
+}
+
+// known_languages lists every language Fontconfig has orthography data for.
+pub fn known_languages() ![]string { return str_set(get_langs()) }
+
+// default_languages lists the languages from the environment, ending in 'en'.
+pub fn default_languages() ![]string {
+	initialize()!
+	return str_set(get_default_langs())
+}
+
+// normalize_language turns a locale name into the closest language Fontconfig
+// knows: 'en_US.UTF-8' becomes 'en'; an unknown 'xx_YY' becomes 'xx-yy'.
+pub fn normalize_language(lang string) !string {
+	if lang == '' { return error('empty language name') }
+	valid_text(lang)!
+	return owned_string(lang_normalize(lang.str), 'cannot normalize language: ${lang}')
+}

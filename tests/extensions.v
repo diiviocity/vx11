@@ -5,6 +5,7 @@ import vx11
 import vx11.xinerama
 import vx11.shape
 import vx11.screensaver
+import vx11.randr
 
 fn main() {
 	mut display := vx11.connect('')!
@@ -18,6 +19,10 @@ fn main() {
 		mut s_rejected := false
 		screensaver.bind(display) or { s_rejected = true }
 		assert s_rejected
+		assert !randr.available(display)!
+		mut r_rejected := false
+		randr.bind(display) or { r_rejected = true }
+		assert r_rejected
 		display.close()
 		mut closed := false
 		shape.available(display) or { closed = true }
@@ -32,6 +37,11 @@ fn main() {
 	assert heads.len == 2
 	assert heads[0].number == 0 && heads[0].width == 640 && heads[0].height == 480
 	assert heads[1].number == 1 && heads[1].width == 800 && heads[1].height == 600
+	assert randr.available(display)!
+	outputs := randr.bind(display)!
+	assert outputs.supports(1, 2)
+	root_window := display.root()!
+	assert outputs.resources(root_window)!.outputs.len >= 1
 	assert shape.available(display)!
 	shapes := shape.bind(display)!
 	mut window := display.new_window(width: 200, height: 150)!
@@ -98,5 +108,8 @@ fn main() {
 	mut saver_closed := false
 	saver.idle_ms() or { saver_closed = true }
 	assert saver_closed
-	println('PASS: two Xinerama heads, shape regions/events, screen saver queries, and lifetimes')
+	mut randr_closed := false
+	outputs.size_range(root_window) or { randr_closed = err.msg().contains('closed') }
+	assert randr_closed
+	println('PASS: two Xinerama heads, shape regions/events, screen saver queries, RandR outputs, and lifetimes')
 }

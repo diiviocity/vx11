@@ -1,7 +1,8 @@
 # XComposite
 
 Optional `vx11.composite` import, linked with libXcomposite and libXrender.
-Provides the raw Xcomposite.h entry points and a cached `Preview` helper.
+Binds every public function and constant in `Xcomposite.h` and `composite.h`,
+and adds a cached `Preview` helper.
 Previews require server-side XComposite 0.2 and XRender; no compositor process
 is necessary. Core vx11 applications do not acquire these dependencies.
 
@@ -32,9 +33,10 @@ requests on other displays while these helpers run. Raw calls retain normal
 asynchronous Xlib error semantics. Other extension APIs remain in their own
 optional submodules.
 
-Regression fixture (from the vx11 checkout):
+Unit test and regression fixture (from the vx11 checkout):
 
 ```sh
+v -path '..|@vlib|@vmodules' test composite
 v -path '..|@vlib|@vmodules' -o /tmp/vx11-composite composite/tests/integration.v
 xvfb-run -a -s '-screen 0 640x480x24' /tmp/vx11-composite
 xvfb-run -a -s '-screen 0 640x480x24 -extension Composite' /tmp/vx11-composite --unavailable

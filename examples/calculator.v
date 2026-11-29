@@ -19,7 +19,7 @@ fn buttons(width int, height int) []Button {
 	cellh := (height - 246 - gap * 4) / 5
 	mut result := []Button{}
 	rows := [['<', 'CE', 'C', '+-', '%'], ['7', '8', '9', '/', '('], ['4', '5', '6', 'x', ')'],
-		['1', '2', '3', '-', '='], ['x2', '0', '.', '+', '']]
+		['1', '2', '3', '-', '='], ['0', '', '.', '+', '']]
 	for row, keys in rows {
 		for col, key in keys {
 			if key == '' { continue }
@@ -27,7 +27,7 @@ fn buttons(width int, height int) []Button {
 				key:    key
 				x:      20 + col * (cellw + gap)
 				y:      206 + row * (cellh + gap)
-				width:  cellw
+				width:  if key == '0' { cellw * 2 + gap } else { cellw }
 				height: if key == '=' {
 					cellh * 2 + gap
 				} else {
@@ -85,12 +85,7 @@ fn render_calculator(mut canvas demo.Canvas, model &calc.Model, hover string) ! 
 		canvas.round_rect(b.x, b.y, b.width, b.height - 2, 8, color)!
 		cx := b.x + b.width / 2
 		baseline := b.y + b.height / 2 + 8
-		if b.key == 'x2' {
-			canvas.scaled_text(cx - 12, baseline, 'x', '#182019', 2)!
-			canvas.scaled_text(cx + 4, baseline - 12, '2', '#182019', 1)!
-		} else {
-			canvas.centered(cx, baseline, b.key, '#182019', true)!
-		}
+		canvas.centered(cx, baseline, b.key, '#182019', true)!
 	}
 	canvas.text(22, canvas.height - 18, 'Enter =    Backspace <    Esc C    Q close', '#a5b2a9', false)!
 	canvas.present()!

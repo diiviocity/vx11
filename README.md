@@ -8,7 +8,8 @@ events, drawing, properties, and resource ownership. No V package dependencies.
 The core maps public function declarations from `Xlib.h`, `Xutil.h`,
 `Xresource.h`, and `XKBlib.h`, including XKB, resource databases, input methods,
 font sets, images, and keysyms. It also wraps XImage operation macros.
-Bindings are generated from installed headers; `api.json` maps C names to V names.
+Bindings are generated from installed headers; each wrapper and constant names
+its C counterpart in a comment.
 
 Native helpers provide connections, windows, graphics contexts, checked event
 accessors, copied properties, and event loops accepting functions, closures, or
@@ -21,12 +22,14 @@ Optional imports add their own library dependencies:
 | `vx11.xinerama` | Complete public Xinerama API; monitor snapshots and activity checks |
 | `vx11.shape` | Complete public SHAPE API; window regions and shape events |
 | `vx11.screensaver` | Complete public MIT-SCREEN-SAVER API; idle time, state, and notifications |
-| `vx11.composite` | Public XComposite calls and cached window previews ([details](composite/README.md)) |
-| `vx11.render` | Selected XRender picture, compositing, transform, filter, and clipping APIs ([details](render/README.md)) |
+| `vx11.randr` | Complete public XRandR 1.6 API; outputs, CRTCs, modes, monitors, gamma, properties, and events ([details](randr/README.md)) |
+| `vx11.composite` | Complete public XComposite API; cached window previews ([details](composite/README.md)) |
+| `vx11.render` | Complete public XRender 0.11 API; pictures, compositing, gradients, transforms, filters, glyph sets, and cursors ([details](render/README.md)) |
 | `vx11.xft` | All non-variadic Xft calls; native UTF-8 text, positioned glyphs, and font helpers |
-| `vx11.fontconfig` | Selected font matching, pattern, charset, and font-list APIs |
+| `vx11.fontconfig` | All non-variadic `fontconfig.h` calls and constants; patterns, matching, listing, charsets, languages, and application fonts |
 
-XRandR, XInput2, full XRender, and full Fontconfig coverage are not provided.
+XInput2 is not provided. Fontconfig's FreeType bridge (`fcfreetype.h`) is not
+bound, so `vx11.fontconfig` needs no FreeType headers.
 Text shaping, bidi ordering, and automatic fallback layout remain application
 responsibilities.
 
@@ -55,19 +58,18 @@ including C `long` widths for XIDs and property storage.
 
 ## Development
 
-Clang is required only for regeneration; generated files are committed.
+The generated bindings are committed; the generator is not part of this
+repository.
 
 ```sh
-v run tools/generate.v
-v fmt -w types.c.v functions.c.v constants.v methods.v
 v -check -shared .
 v test bindings_test.v
 v -o /tmp/vx11-integration tests/integration.v
 xvfb-run -a /tmp/vx11-integration
 ```
 
-`tools/generate_text.v` regenerates the Xft and Fontconfig raw APIs. Additional
-integration coverage lives in `tests/` and `composite/tests/`. See
-[AGENTS.md](AGENTS.md) for extension and text test commands. Tested on Linux x86-64.
+Additional integration coverage lives in `tests/`, `composite/tests/`,
+`randr/tests/`, and `render/tests/`. See [AGENTS.md](AGENTS.md) for extension
+and text test commands. Tested on Linux x86-64.
 
 MIT licensed; bundled X11-derived material retains its accompanying notices.

@@ -6,8 +6,34 @@ import vx11
 #flag -lXcomposite
 #include <X11/extensions/Xcomposite.h>
 
+// composite.h
+
+pub const name = 'Composite'
+pub const major_version = 0
+pub const minor_version = 4
+
 pub const redirect_automatic = 0
 pub const redirect_manual = 1
+
+// Minor request opcodes, for decoding XErrorEvent.minor_code.
+pub const x_query_version = 0
+pub const x_redirect_window = 1
+pub const x_redirect_subwindows = 2
+pub const x_unredirect_window = 3
+pub const x_unredirect_subwindows = 4
+pub const x_create_region_from_border_clip = 5
+pub const x_name_window_pixmap = 6
+pub const x_get_overlay_window = 7
+pub const x_release_overlay_window = 8
+pub const number_requests = 9
+pub const number_events = 0
+
+// Xcomposite.h: the version of the libXcomposite headers, as version() reports
+// for the linked library.
+pub const library_major = 0
+pub const library_minor = 4
+pub const library_revision = 2
+pub const library_version = 402
 
 fn C.XCompositeQueryExtension(&vx11.Display, &i32, &i32) i32
 fn C.XCompositeQueryVersion(&vx11.Display, &i32, &i32) i32

@@ -2,6 +2,7 @@ module xft
 
 import vx11
 import vx11.fontconfig
+import vx11.render
 
 #pkgconfig xft
 #include <X11/Xft/Xft.h>
@@ -30,16 +31,8 @@ pub mut:
 
 pub type XftFont = C.XftFont
 
-@[typedef]
-pub struct C.XRenderColor {
-pub mut:
-	red   u16
-	green u16
-	blue  u16
-	alpha u16
-}
-
-pub type XRenderColor = C.XRenderColor
+// XRender types are declared once, in vx11.render.
+pub type XRenderColor = render.Color
 
 @[typedef]
 pub struct C.XftColor {
@@ -50,19 +43,8 @@ pub mut:
 
 pub type XftColor = C.XftColor
 
-@[typedef]
-pub struct C.XGlyphInfo {
-pub mut:
-	width  u16
-	height u16
-	x      i16
-	y      i16
-	xOff   i16
-	yOff   i16
-}
-
-pub type XGlyphInfo = C.XGlyphInfo
-pub type Picture = vx11.XID
+pub type XGlyphInfo = render.GlyphInfo
+pub type Picture = render.Picture
 pub type FT_UInt = u32
 // Borrowed FreeType face: access through the raw lock_face/unlock_face pair.
 pub type FT_Face = voidptr

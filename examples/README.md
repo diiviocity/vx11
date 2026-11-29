@@ -19,11 +19,11 @@ A working calculator with a green input/display, black lettering, and this keypa
  7    8    9    /   (
  4    5    6    x   )
  1    2    3    -   =
- x²   0    .    +   =
+    0      .    +   =
 ```
 
-The equals key is one button spanning the last two rows. Click the keys or type
-an expression. **Enter / =** evaluates, **Backspace / Delete** deletes,
+The zero key spans the first two columns. The equals key spans the last two rows.
+Click the keys or type an expression. **Enter / =** evaluates, **Backspace / Delete** deletes,
 **Escape / C** clears everything, **E** clears the current entry, **N** changes
 its sign, **S** squares it, and **Q** closes the window. Normal number, decimal,
 operator, percent, and parenthesis keys work directly; use **\*** for multiply.
@@ -98,7 +98,7 @@ server, in addition to libX11. The timer does not inhibit the screen saver.
 | --- | --- | --- |
 | [hello.v](hello.v) | Small window, drawing, and WM close handling | None |
 | [events.v](events.v) | A bound method passed to the native event loop | None |
-| [extensions.v](extensions.v) | Monitor heads, idle time, and extension versions | libXinerama, libXext, libXss |
+| [extensions.v](extensions.v) | Monitor heads, RandR outputs and modes, idle time, and extension versions | libXinerama, libXext, libXss, libXrandr |
 
 ## Drawing helper and captures
 
